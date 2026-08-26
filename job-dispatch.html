@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Swiss Job Dispatch — search every board from one place</title>
+<meta name="description" content="Search Switzerland's job boards from a single entry point. Admin & operations roles across German, French and English.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#EAE8E1; --card:#FBFAF7; --card-armed:#FFFFFF;
+    --ink:#161410; --muted:#6D6B62; --faint:#9A988E;
+    --line:#D6D3CA; --line-strong:#C4C1B7;
+    --red:#E4002B; --red-deep:#B00021;
+    --shadow:0 1px 0 rgba(22,20,16,.04);
+    --mono:'IBM Plex Mono',ui-monospace,monospace;
+    --sans:'IBM Plex Sans',system-ui,sans-serif;
+    --display:'Space Grotesk','IBM Plex Sans',sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{-webkit-text-size-adjust:100%}
+  body{background:var(--paper);color:var(--ink);font-family:var(--sans);line-height:1.5;
+    padding:clamp(16px,4vw,44px);max-width:1160px;margin:0 auto}
+
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:16px}
+  .eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.22em;text-transform:uppercase;
+    color:var(--red);display:flex;align-items:center;gap:10px}
+  .eyebrow::before{content:"";width:26px;height:2px;background:var(--red)}
+
+  /* language toggle */
+  .lang{display:flex;border:1px solid var(--line-strong);background:var(--card-armed);flex-shrink:0}
+  .lang button{font-family:var(--mono);font-size:12px;letter-spacing:.08em;padding:6px 12px;
+    background:none;border:0;cursor:pointer;color:var(--muted);transition:background .15s,color .15s}
+  .lang button + button{border-left:1px solid var(--line-strong)}
+  .lang button[aria-pressed="true"]{background:var(--ink);color:#fff}
+  .lang button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+
+  h1{font-family:var(--display);font-weight:700;font-size:clamp(30px,6vw,54px);line-height:1.02;
+    letter-spacing:-.02em;margin-bottom:12px}
+  h1 .slash{color:var(--red)}
+  .lede{color:var(--muted);max-width:60ch;font-size:clamp(14px,2.2vw,16px);margin-bottom:26px}
+
+  .console{border:1px solid var(--line-strong);background:var(--card-armed);box-shadow:var(--shadow)}
+  .fields{display:grid;grid-template-columns:1.6fr 1fr;border-bottom:1px solid var(--line)}
+  .field{position:relative;padding:14px 16px}
+  .field + .field{border-left:1px solid var(--line)}
+  .field label{font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--faint);display:block;margin-bottom:6px}
+  .field label .opt{text-transform:none;letter-spacing:0}
+  .field input{width:100%;border:0;background:transparent;font-family:var(--display);font-weight:500;
+    font-size:clamp(17px,3vw,22px);color:var(--ink);letter-spacing:-.01em}
+  .field input::placeholder{color:#C2BFB5;font-weight:500}
+  .field input:focus{outline:none}
+  .field:focus-within{background:#FFFDF6}
+  .field:focus-within label{color:var(--red)}
+
+  .readout{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 16px;
+    font-family:var(--mono);font-size:12.5px;color:var(--muted);flex-wrap:wrap}
+  .readout .echo{color:var(--ink)}
+  .readout .echo b{color:var(--red);font-weight:500}
+  .readout .right{display:flex;align-items:center;gap:14px}
+  .readout .count{color:var(--faint);white-space:nowrap}
+  .launch-core{font-family:var(--mono);font-size:12px;letter-spacing:.02em;border:1px solid var(--ink);
+    background:var(--ink);color:#fff;padding:7px 13px;cursor:pointer;transition:background .15s,transform .05s}
+  .launch-core:hover{background:var(--red);border-color:var(--red)}
+  .launch-core:active{transform:translateY(1px)}
+
+  .tabs{display:flex;flex-wrap:wrap;margin:30px 0 0;border-bottom:1px solid var(--line-strong)}
+  .tab{font-family:var(--mono);font-size:12.5px;letter-spacing:.03em;padding:10px 15px 12px;color:var(--muted);
+    background:none;border:0;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;transition:color .15s}
+  .tab .n{color:var(--faint);margin-left:6px;font-size:11px}
+  .tab:hover{color:var(--ink)}
+  .tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--red)}
+  .tab[aria-selected="true"] .n{color:var(--red)}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-top:22px}
+  .tile{display:flex;flex-direction:column;justify-content:space-between;gap:16px;min-height:120px;
+    padding:15px 16px 14px;background:var(--card);border:1px solid var(--line);text-decoration:none;
+    color:var(--ink);position:relative;transition:border-color .15s,background .15s,transform .05s}
+  .tile:hover{background:var(--card-armed);border-color:var(--ink)}
+  .tile:active{transform:translateY(1px)}
+  .tile:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+  .tile .top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+  .tile .name{font-family:var(--display);font-weight:600;font-size:17px;letter-spacing:-.01em;line-height:1.15}
+  .tile .mode{font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);
+    border:1px solid var(--line-strong);padding:2px 6px;white-space:nowrap;flex-shrink:0}
+  .tile[data-mode="direct"] .mode{color:var(--red-deep);border-color:#E9B9C1}
+  .tile .desc{font-size:12.5px;color:var(--muted);line-height:1.45}
+  .tile .foot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:11px;border-top:1px solid var(--line)}
+  .tile .langs{font-family:var(--mono);font-size:11px;letter-spacing:.06em;color:var(--muted)}
+  .tile .go{font-family:var(--mono);font-size:11px;letter-spacing:.04em;color:var(--faint);display:flex;align-items:center;gap:5px}
+  .tile:hover .go{color:var(--red)}
+  .tile .go .arrow{transition:transform .15s}
+  .tile:hover .go .arrow{transform:translate(2px,-2px)}
+  body.armed .tile{background:var(--card-armed);border-color:var(--line-strong)}
+  .tile.flash{border-color:var(--red)}
+  .tile.flash .go{color:var(--red)}
+  .hidden{display:none !important}
+
+  .agg{margin-top:34px;border-top:1px solid var(--line-strong);padding-top:20px}
+  .agg h2{font-family:var(--mono);font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--faint);font-weight:500;margin-bottom:4px}
+  .agg p{font-size:12.5px;color:var(--muted);max-width:64ch;margin-bottom:14px}
+  .agg-row{display:flex;flex-wrap:wrap;gap:12px}
+  .agg-link{flex:1 1 240px;display:flex;align-items:center;justify-content:space-between;padding:14px 16px;
+    border:1px solid var(--ink);text-decoration:none;color:var(--ink);font-family:var(--display);font-weight:600;font-size:16px;
+    transition:background .15s,color .15s}
+  .agg-link span{font-family:var(--mono);font-size:11px;font-weight:400;color:var(--muted)}
+  .agg-link:hover{background:var(--ink);color:#fff}
+  .agg-link:hover span{color:#D9D6CC}
+  .agg-link:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+
+  footer{margin-top:40px;padding-top:20px;border-top:1px solid var(--line);font-size:12px;color:var(--faint);line-height:1.6}
+  footer b{color:var(--muted);font-weight:600}
+  footer .legend{display:flex;flex-wrap:wrap;gap:18px;margin-bottom:14px;font-family:var(--mono);font-size:11px;letter-spacing:.03em}
+  footer .legend span{display:flex;align-items:center;gap:7px;color:var(--muted)}
+  footer .chip{font-size:9px;letter-spacing:.08em;text-transform:uppercase;border:1px solid var(--line-strong);padding:2px 6px;color:var(--faint)}
+  footer .chip.d{color:var(--red-deep);border-color:#E9B9C1}
+
+  @media (max-width:560px){
+    .fields{grid-template-columns:1fr}
+    .field + .field{border-left:0;border-top:1px solid var(--line)}
+    .readout{flex-direction:column;align-items:flex-start;gap:10px}
+    .readout .right{width:100%;justify-content:space-between}
+    .launch-core{flex:1;text-align:center}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none !important}}
+</style>
+</head>
+<body>
+
+  <div class="topbar">
+    <div class="eyebrow" id="eyebrow">Swiss Job Dispatch</div>
+    <div class="lang" role="group" aria-label="Language">
+      <button type="button" data-lang="en" aria-pressed="true">EN</button>
+      <button type="button" data-lang="de" aria-pressed="false">DE</button>
+    </div>
+  </div>
+
+  <h1 id="h1"></h1>
+  <p class="lede" id="lede"></p>
+
+  <div class="console">
+    <div class="fields">
+      <div class="field">
+        <label for="kw" id="kwLabel">Role / keyword</label>
+        <input id="kw" type="text" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="field">
+        <label for="loc" id="locLabel">Location</label>
+        <input id="loc" type="text" autocomplete="off" spellcheck="false">
+      </div>
+    </div>
+    <div class="readout">
+      <div class="echo" id="echo"></div>
+      <div class="right">
+        <span class="count" id="count"></span>
+        <button class="launch-core" id="launchCore" type="button"></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div class="grid" id="grid"></div>
+
+  <div class="agg">
+    <h2 id="aggH"></h2>
+    <p id="aggP"></p>
+    <div class="agg-row" id="aggRow"></div>
+  </div>
+
+  <footer id="footer"></footer>
+
+<script>
+(function(){
+  "use strict";
+
+  var SITES = [
+    {n:"jobs.ch", d:"jobs.ch", cat:"generalist", langs:"DE·FR·IT", mode:"direct",
+      tpl:"https://www.jobs.ch/en/vacancies/?term={q}&location={loc}",
+      desc:{en:"The default Swiss board. Every industry.", de:"Das Standard-Portal der Schweiz. Alle Branchen."}},
+    {n:"jobup.ch", d:"jobup.ch", cat:"generalist", langs:"FR·DE", mode:"direct",
+      tpl:"https://www.jobup.ch/en/jobs/?term={q}&location={loc}",
+      desc:{en:"Romandie sibling of jobs.ch. Bilingual roles.", de:"Romandie-Pendant zu jobs.ch. Zweisprachige Stellen."}},
+    {n:"Indeed CH", d:"ch.indeed.com", cat:"generalist", langs:"DE·FR·EN", mode:"direct",
+      tpl:"https://ch.indeed.com/jobs?q={q}&l={loc}",
+      desc:{en:"The big aggregator. Wide safety net.", de:"Der grosse Aggregator. Breites Sicherheitsnetz."}},
+    {n:"LinkedIn Jobs", d:"linkedin.com", cat:"generalist", langs:"EN·DE·FR", mode:"direct",
+      tpl:"https://www.linkedin.com/jobs/search/?keywords={q}&location={loc}",
+      desc:{en:"Roles often posted here first. Hidden market.", de:"Stellen erscheinen hier oft zuerst. Verdeckter Markt."}},
+    {n:"JobScout24", d:"jobscout24.ch", cat:"generalist", langs:"DE·FR", mode:"google",
+      desc:{en:"Generalist alternative in German CH. Second net.", de:"Generalisten-Alternative in der Deutschschweiz. Zweites Netz."}},
+    {n:"job-room.ch", d:"job-room.ch", cat:"generalist", langs:"DE·FR·IT·EN", mode:"google",
+      desc:{en:"Official RAV board. Feeds your Arbeitsbemühungen.", de:"Offizielles RAV-Portal. Für Ihre Arbeitsbemühungen."}},
+
+    {n:"Michael Page", d:"michaelpage.ch", cat:"agency", langs:"EN·DE·FR", mode:"google",
+      desc:{en:"Mid–senior: finance, legal, HR, exec.", de:"Mittleres/oberes Kader: Finanzen, Recht, HR."}},
+    {n:"Page Personnel", d:"pagepersonnel.ch", cat:"agency", langs:"EN·DE·FR", mode:"google",
+      desc:{en:"Admin & office support — the admin fit.", de:"Admin & Büro-Support – der Admin-Treffer."}},
+    {n:"Robert Half", d:"roberthalf.ch", cat:"agency", langs:"EN·DE·FR", mode:"google",
+      desc:{en:"Finance, accounting & office administration.", de:"Finanzen, Buchhaltung & Büroadministration."}},
+    {n:"Hays", d:"hays.ch", cat:"agency", langs:"EN·DE·FR", mode:"google",
+      desc:{en:"Project & contract roles across sectors.", de:"Projekt- & Vertragsstellen, branchenübergreifend."}},
+    {n:"Adecco", d:"adecco.ch", cat:"agency", langs:"EN·DE·FR", mode:"google",
+      desc:{en:"Admin staffing, temp & permanent. 45+ branches.", de:"Admin-Personal, temporär & fest. 45+ Filialen."}},
+    {n:"Randstad", d:"randstad.ch", cat:"agency", langs:"EN·DE·FR", mode:"google",
+      desc:{en:"Office support & customer service, temp/perm.", de:"Büro-Support & Kundendienst, temporär/fest."}},
+    {n:"Manpower", d:"manpower.ch", cat:"agency", langs:"EN·DE·FR", mode:"google",
+      desc:{en:"Broad temp & permanent placement.", de:"Breite temporäre & feste Vermittlung."}},
+
+    {n:"Coople", d:"coople.com", cat:"temp", langs:"EN·DE·FR", mode:"google",
+      desc:{en:"On-demand & flexible shifts. Part-time office.", de:"On-Demand & flexible Einsätze. Teilzeit-Büro."}},
+    {n:"jobs.ch · part-time", d:"jobs.ch", cat:"temp", langs:"DE·FR", mode:"direct",
+      tpl:"https://www.jobs.ch/en/vacancies/?term={q}&location={loc}&employment=60-79,80-99",
+      desc:{en:"jobs.ch pre-filtered toward part-time workloads.", de:"jobs.ch, auf Teilzeitpensen vorgefiltert."}},
+    {n:"jobup.ch · temps partiel", d:"jobup.ch", cat:"temp", langs:"FR·DE", mode:"direct",
+      tpl:"https://www.jobup.ch/en/jobs/?term={q}&location={loc}",
+      desc:{en:"jobup search — set the temps partiel filter.", de:"jobup-Suche – Filter „temps partiel“ setzen."}},
+
+    {n:"Working Nomads", d:"workingnomads.com", cat:"remote", langs:"EN", mode:"google",
+      desc:{en:"Remote admin/VA/EA across Europe.", de:"Remote Admin/VA/EA in ganz Europa."}},
+    {n:"Remote Rocketship", d:"remoterocketship.com", cat:"remote", langs:"EN", mode:"google",
+      desc:{en:"Remote admin & back-office. Part-time filter.", de:"Remote Admin & Backoffice. Teilzeit-Filter."}},
+    {n:"EU Remote Jobs", d:"euremotejobs.com", cat:"remote", langs:"EN", mode:"google",
+      desc:{en:"Filtered to real EU legal entities.", de:"Gefiltert auf echte EU-Arbeitgeber."}},
+    {n:"FlexJobs", d:"flexjobs.com", cat:"remote", langs:"EN", mode:"google",
+      desc:{en:"Paid, vetted, scam-screened remote roles.", de:"Kostenpflichtig, geprüft, seriöse Remote-Stellen."}},
+    {n:"Wellfound", d:"wellfound.com", cat:"remote", langs:"EN", mode:"google",
+      desc:{en:"Startups, many remote-first. Ops & admin.", de:"Startups, oft remote-first. Ops & Admin."}},
+
+    {n:"cinfoPoste", d:"cinfo.ch", cat:"impact", langs:"EN·DE·FR", mode:"google",
+      desc:{en:"Swiss portal for international cooperation. Your sector.", de:"Schweizer Portal für internationale Zusammenarbeit. Ihre Branche."}},
+    {n:"80,000 Hours", d:"80000hours.org", cat:"impact", langs:"EN", mode:"google",
+      desc:{en:"Curated high-impact roles, incl. ops & admin.", de:"Kuratierte impactstarke Stellen, inkl. Ops & Admin."}},
+    {n:"Impactpool", d:"impactpool.org", cat:"impact", langs:"EN", mode:"google",
+      desc:{en:"UN / IO vacancies, incl. General Service admin.", de:"UNO-/IO-Stellen, inkl. General-Service-Admin."}},
+    {n:"jobsingeneva.org", d:"jobsingeneva.org", cat:"impact", langs:"EN·FR", mode:"google",
+      desc:{en:"Geneva NGOs, IOs & think tanks.", de:"Genfer NGOs, IOs & Think-Tanks."}},
+    {n:"CAGI", d:"jobs.cagi.ch", cat:"impact", langs:"EN·FR", mode:"google",
+      desc:{en:"Geneva NGO & mission posts, incl. internships.", de:"Genfer NGO- & Missions-Stellen, inkl. Praktika."}},
+    {n:"GenevaJobs.org", d:"genevajobs.org", cat:"impact", langs:"EN", mode:"google",
+      desc:{en:"NGO & development jobs, Geneva & Europe.", de:"NGO- & Entwicklungsstellen, Genf & Europa."}}
+  ];
+
+  var AGG = [
+    {n:"Google Jobs", note:{en:"native jobs widget", de:"Google-Job-Widget"},
+      tpl:"https://www.google.com/search?q={q}+jobs+{loc}&ibp=htl;jobs"},
+    {n:"Jooble Switzerland", note:{en:"aggregates Swiss boards", de:"bündelt Schweizer Portale"},
+      tpl:"https://ch.jooble.org/SearchResult?ukw={q}"}
+  ];
+
+  var CORE = ["jobs.ch","jobup.ch","Indeed CH","LinkedIn Jobs"];
+
+  var T = {
+    en:{
+      eyebrow:"Swiss Job Dispatch",
+      h1:['One search.',' / ','Every board.'],
+      lede:"Search Switzerland's job boards from one place. Enter a role and location once — every site below arms with that search, and one click opens it in a new tab, already run. It launches searches rather than merging results; for combined listings, use the aggregators at the foot of the page.",
+      kwLabel:"Role / keyword", kwPh:"administrative assistant",
+      locLabel:"Location", locOpt:" (optional)", locPh:"Biel / Bienne",
+      standby:"Awaiting a term — boards on standby.",
+      armed:"Armed → ", inWord:"in",
+      board:"board", boards:"boards",
+      launchCore:"Launch 4 core boards ↗",
+      tabs:{all:"All",generalist:"Generalist",agency:"Agencies",temp:"Part-time / temp",remote:"Remote",impact:"Cooperation / NGO"},
+      open:"open", modeDirect:"Direct", modeGoogle:"Google",
+      aggH:"Closest to merged results",
+      aggP:"These two genuinely combine listings from many boards at once — the nearest thing to a single results page.",
+      legendDirect:"runs the board's own search, pre-filled",
+      legendGoogle:"a site-scoped Google search of that board",
+      footCopy:"Every click also copies your term to the clipboard",
+      footCopy2:", so if a board's own search box works better, just paste it in.",
+      footHost:"Self-contained page — open it anywhere, or host it on any static site to share a live link. Nothing is tracked."
+    },
+    de:{
+      eyebrow:"Schweizer Job-Zentrale",
+      h1:['Eine Suche.',' / ','Alle Portale.'],
+      lede:"Durchsuchen Sie die Schweizer Stellenportale von einem Ort aus. Funktion und Ort einmal eingeben – jedes Portal unten übernimmt die Suche, ein Klick öffnet es in einem neuen Tab, bereits ausgeführt. Es startet Suchen, statt Resultate zusammenzuführen; für kombinierte Trefferlisten die Aggregatoren am Seitenende nutzen.",
+      kwLabel:"Funktion / Stichwort", kwPh:"Sachbearbeiter/in Administration",
+      locLabel:"Ort", locOpt:" (optional)", locPh:"Biel / Bienne",
+      standby:"Warte auf einen Suchbegriff – Portale in Bereitschaft.",
+      armed:"Aktiv → ", inWord:"in",
+      board:"Portal", boards:"Portale",
+      launchCore:"4 Kernportale öffnen ↗",
+      tabs:{all:"Alle",generalist:"Generalisten",agency:"Personalvermittler",temp:"Teilzeit / temporär",remote:"Remote",impact:"Zusammenarbeit / NGO"},
+      open:"öffnen", modeDirect:"Direkt", modeGoogle:"Google",
+      aggH:"Am nächsten an kombinierten Resultaten",
+      aggP:"Diese beiden führen Stellen aus vielen Portalen wirklich zusammen – am nächsten an einer einzigen Trefferliste.",
+      legendDirect:"führt die eigene Suche des Portals aus, vorausgefüllt",
+      legendGoogle:"eine auf das Portal beschränkte Google-Suche",
+      footCopy:"Jeder Klick kopiert Ihren Begriff zusätzlich in die Zwischenablage",
+      footCopy2:", falls das Suchfeld des Portals besser passt – einfach einfügen.",
+      footHost:"Eigenständige Seite – überall öffnen oder auf einer statischen Website hosten, um einen Link zu teilen. Es wird nichts getrackt."
+    }
+  };
+  var CAT_ORDER = ["all","generalist","agency","temp","remote","impact"];
+
+  var lang = "en";
+  var activeCat = "all";
+
+  var $ = function(id){ return document.getElementById(id); };
+  var kw=$("kw"), loc=$("loc"), grid=$("grid"), tabsEl=$("tabs"),
+      echo=$("echo"), countEl=$("count"), aggRow=$("aggRow"), launchCore=$("launchCore");
+
+  function enc(s){ return encodeURIComponent((s||"").trim()); }
+  function esc(s){ return s.replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+
+  function buildUrl(site){
+    var q=kw.value.trim(), l=loc.value.trim();
+    if(site.mode==="direct") return site.tpl.replace("{q}",enc(q)).replace("{loc}",enc(l));
+    var terms="site:"+site.d;
+    if(q) terms+=" "+q;
+    if(l) terms+=" "+l;
+    if(!q && !l) terms+=" jobs";
+    return "https://www.google.com/search?q="+enc(terms);
+  }
+
+  function copyTerm(){
+    var q=kw.value.trim();
+    if(!q || !navigator.clipboard) return;
+    try{ navigator.clipboard.writeText(q); }catch(e){}
+  }
+
+  function renderTabs(){
+    tabsEl.innerHTML="";
+    CAT_ORDER.forEach(function(id){
+      var count = id==="all" ? SITES.length : SITES.filter(function(s){return s.cat===id;}).length;
+      var b=document.createElement("button");
+      b.className="tab"; b.type="button"; b.setAttribute("role","tab");
+      b.setAttribute("aria-selected", id===activeCat?"true":"false");
+      b.innerHTML = T[lang].tabs[id] + '<span class="n">'+count+'</span>';
+      b.addEventListener("click",function(){ activeCat=id; renderTabs(); applyFilter(); });
+      tabsEl.appendChild(b);
+    });
+  }
+
+  function renderGrid(){
+    grid.innerHTML="";
+    SITES.forEach(function(s){
+      var a=document.createElement("a");
+      a.className="tile";
+      a.setAttribute("data-mode",s.mode);
+      a.setAttribute("data-cat",s.cat);
+      a.target="_blank"; a.rel="noopener";
+      a.href=buildUrl(s);
+      var modeLabel = s.mode==="direct"?T[lang].modeDirect:T[lang].modeGoogle;
+      a.innerHTML =
+        '<div class="top"><span class="name">'+s.n+'</span><span class="mode">'+modeLabel+'</span></div>'+
+        '<div class="desc">'+s.desc[lang]+'</div>'+
+        '<div class="foot"><span class="langs">'+s.langs+'</span>'+
+        '<span class="go">'+T[lang].open+'<span class="arrow">↗</span></span></div>';
+      a.addEventListener("click",function(){
+        copyTerm();
+        a.classList.add("flash");
+        setTimeout(function(){a.classList.remove("flash");},600);
+      });
+      grid.appendChild(a);
+    });
+  }
+
+  function applyFilter(){
+    var shown=0;
+    [].forEach.call(grid.children,function(t){
+      var match = activeCat==="all" || t.getAttribute("data-cat")===activeCat;
+      t.classList.toggle("hidden",!match);
+      if(match) shown++;
+    });
+    countEl.textContent = shown+" "+(shown===1?T[lang].board:T[lang].boards);
+  }
+
+  function renderAgg(){
+    aggRow.innerHTML="";
+    AGG.forEach(function(g){
+      var a=document.createElement("a");
+      a.className="agg-link"; a.target="_blank"; a.rel="noopener";
+      a.dataset.tpl=g.tpl;
+      a.href=g.tpl.replace("{q}",enc(kw.value)).replace("{loc}",enc(loc.value));
+      a.innerHTML=g.n+'<span>'+g.note[lang]+' ↗</span>';
+      a.addEventListener("click",copyTerm);
+      aggRow.appendChild(a);
+    });
+  }
+
+  function refreshHrefs(){
+    var tiles=grid.children;
+    for(var i=0;i<SITES.length;i++) tiles[i].href=buildUrl(SITES[i]);
+    [].forEach.call(aggRow.children,function(a){
+      a.href=a.dataset.tpl.replace("{q}",enc(kw.value)).replace("{loc}",enc(loc.value));
+    });
+  }
+
+  function updateEcho(){
+    var q=kw.value.trim(), l=loc.value.trim();
+    if(!q && !l){ document.body.classList.remove("armed"); echo.textContent=T[lang].standby; return; }
+    document.body.classList.add("armed");
+    var parts=[];
+    if(q) parts.push('<b>"'+esc(q)+'"</b>');
+    if(l) parts.push(T[lang].inWord+' <b>'+esc(l)+'</b>');
+    echo.innerHTML=T[lang].armed+parts.join(" ");
+  }
+
+  function renderStatic(){
+    var t=T[lang];
+    document.documentElement.lang=lang;
+    $("eyebrow").textContent=t.eyebrow;
+    $("h1").innerHTML=esc(t.h1[0])+'<span class="slash">'+t.h1[1]+'</span>'+esc(t.h1[2]);
+    $("lede").textContent=t.lede;
+    $("kwLabel").textContent=t.kwLabel;
+    $("locLabel").innerHTML=t.locLabel+'<span class="opt">'+t.locOpt+'</span>';
+    kw.placeholder=t.kwPh; loc.placeholder=t.locPh;
+    launchCore.textContent=t.launchCore;
+    $("aggH").textContent=t.aggH;
+    $("aggP").textContent=t.aggP;
+    $("footer").innerHTML=
+      '<div class="legend">'+
+        '<span><b class="chip d">'+t.modeDirect+'</b> '+t.legendDirect+'</span>'+
+        '<span><b class="chip">'+t.modeGoogle+'</b> '+t.legendGoogle+'</span>'+
+      '</div>'+
+      '<b>'+t.footCopy+'</b>'+t.footCopy2+'<br>'+t.footHost;
+  }
+
+  function setLang(l){
+    lang=l;
+    [].forEach.call(document.querySelectorAll(".lang button"),function(b){
+      b.setAttribute("aria-pressed", b.getAttribute("data-lang")===l ? "true":"false");
+    });
+    renderStatic(); renderTabs(); renderGrid(); applyFilter(); renderAgg(); updateEcho();
+  }
+
+  function onInput(){ refreshHrefs(); updateEcho(); }
+  kw.addEventListener("input",onInput);
+  loc.addEventListener("input",onInput);
+  kw.addEventListener("keydown",function(e){
+    if(e.key==="Enter"){ window.open(buildUrl(SITES[0]),"_blank","noopener"); copyTerm(); }
+  });
+  launchCore.addEventListener("click",function(){
+    copyTerm();
+    CORE.forEach(function(name){
+      var s=SITES.filter(function(x){return x.n===name;})[0];
+      if(s) window.open(buildUrl(s),"_blank","noopener");
+    });
+  });
+  [].forEach.call(document.querySelectorAll(".lang button"),function(b){
+    b.addEventListener("click",function(){ setLang(b.getAttribute("data-lang")); });
+  });
+
+  setLang("en");
+})();
+</script>
+</body>
+</html>
